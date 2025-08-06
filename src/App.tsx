@@ -1,16 +1,15 @@
+// src/App.tsx
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import TimerLayout from './features/Timer/TimerLayout';
+import IntervalBuilderLayout from './features/IntervalBuilder/IntervalBuilderLayout';
 
-import './App.css'
-import TimerLayout from './features/Timer/TimerLayout'
-
-function App() {
-
+export default function App() {
   return (
-    <>
-    <div>
-      <TimerLayout />
-    </div>
-    </>
-  )
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<TimerLayout />} />
+        <Route path="/builder" element={<IntervalBuilderLayout />} />
+      </Routes>
+    </BrowserRouter>
+  );
 }
-
-export default App

@@ -1,83 +1,87 @@
-// src/features/Timer/useWorkoutTimer.ts
-import { useEffect, useState } from 'react';
-import { workoutPhases } from '../../../data/phase';
+import { useState, useEffect, useRef } from 'react';
+import type { WorkoutPhase } from '../../../context/WorkoutContext';
 import type { Phase } from '../../../data/phase';
 
-const beep = new Audio('/sounds/bell.wav');
-const transitionSound = new Audio('/sounds/transition.wav');
+import beepSound from '/sounds/bell.wav';
+import transitionSound from '/sounds/transition.wav';
 
-export function useWorkoutTimer() {
+export function useWorkoutTimer(phases: WorkoutPhase[]) {
+  // 🧠 Ajout automatique de l'index pour chaque phase
+  const phasesWithIndex: Phase[] = phases.map((phase, index) => ({
+    ...phase,
+    index,
+  }));
+
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [remainingTime, setRemainingTime] = useState(workoutPhases[0].duration);
+  const [remainingTime, setRemainingTime] = useState(phasesWithIndex[0].duration);
   const [isRunning, setIsRunning] = useState(false);
-
-  const [isPreparing, setIsPreparing] = useState(false);
+  const [isPreparing, setIsPreparing] = useState(true);
   const [prepareTime, setPrepareTime] = useState(10);
 
-  const currentPhase: Phase = workoutPhases[currentIndex];
-  const totalPhases = workoutPhases.length;
+  const intervalRef = useRef<number | null>(null);
+
+  const beep = new Audio(beepSound);
+  const transition = new Audio(transitionSound);
+
+  const currentPhase = phasesWithIndex[currentIndex];
+  const nextPhase = phasesWithIndex[currentIndex + 1];
+  const totalPhases = phasesWithIndex.length;
 
   const start = () => {
-    if (!isRunning && !isPreparing) {
-      setIsPreparing(true);
-      setPrepareTime(10);
-    }
+    if (isRunning) return;
+    setIsRunning(true);
+    setIsPreparing(true);
+    setPrepareTime(10);
+
+    const prepInterval = setInterval(() => {
+      setPrepareTime((prev) => {
+        if (prev <= 1) {
+          clearInterval(prepInterval);
+          setIsPreparing(false);
+          startTimer();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
   };
 
-  // ⏳ Décompte du mode préparation
-  useEffect(() => {
-    if (!isPreparing) return;
+  const startTimer = () => {
+    intervalRef.current = window.setInterval(() => {
+      setRemainingTime((prev) => {
+        const next = prev - 1;
 
-    if (prepareTime <= 0) {
-      setIsPreparing(false);
-      setIsRunning(true);
-      return;
-    }
+        if (next <= 5 && next > 0) {
+          const clone = beep.cloneNode() as HTMLAudioElement;
+          clone.play().catch(() => {});
+        }
 
-    const prepTimer = setTimeout(() => {
-      setPrepareTime(prepareTime - 1);
+        if (next <= 0) {
+          transition.play().catch(() => {});
+          const nextIndex = currentIndex + 1;
+          if (nextIndex >= phasesWithIndex.length) {
+            clearInterval(intervalRef.current!);
+            return 0;
+          } else {
+            setCurrentIndex(nextIndex);
+            return phasesWithIndex[nextIndex].duration;
+          }
+        }
+
+        return next;
+      });
     }, 1000);
+  };
 
-    return () => clearTimeout(prepTimer);
-  }, [isPreparing, prepareTime]);
-
-  // 🕒 Timer de séance
   useEffect(() => {
-    if (!isRunning) return;
-
-    if (remainingTime <= 0) {
-      const nextIndex = currentIndex + 1;
-
-      if (nextIndex >= workoutPhases.length) {
-        setIsRunning(false);
-        return;
-      }
-
-      // 🔊 Jouer le son de transition
-      const transition = transitionSound.cloneNode() as HTMLAudioElement;
-      transition.play().catch(() => {});
-
-      setCurrentIndex(nextIndex);
-      setRemainingTime(workoutPhases[nextIndex].duration);
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      if (remainingTime <= 5) {
-        const clone = beep.cloneNode() as HTMLAudioElement;
-        clone.play().catch(() => {});
-      }
-
-      setRemainingTime(remainingTime - 1);
-    }, 1000);
-
-    return () => clearTimeout(timer);
-  }, [isRunning, remainingTime, currentIndex]);
-
-  const nextPhase = workoutPhases[currentIndex + 1];
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, []);
 
   return {
     currentPhase,
+    nextPhase,
     currentIndex,
     totalPhases,
     remainingTime,
@@ -85,6 +89,5 @@ export function useWorkoutTimer() {
     isPreparing,
     prepareTime,
     start,
-    nextPhase
   };
 }

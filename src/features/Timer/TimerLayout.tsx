@@ -2,19 +2,28 @@
 import './style/timer.css';
 import { useWorkoutTimer } from './hook/useWorkoutTimer';
 import NextPhasePreview from './component/NextPhasePreview';
+import { useNavigate } from 'react-router-dom';
+import { useWorkoutContext } from '../../context/useWorkoutContext';
+import { workoutPhases } from '../../data/phase'; // Assure-toi que ce chemin est correct
+
+
 
 export default function TimerLayout() {
-  const {
-    currentPhase,
-    currentIndex,
-    totalPhases,
-    remainingTime,
-    isRunning,
-    isPreparing,
-    prepareTime,
-    start,
-    nextPhase
-  } = useWorkoutTimer();
+  const { phases: customPhases } = useWorkoutContext();
+const sessionPhases = customPhases.length > 0 ? customPhases : workoutPhases;
+
+const {
+  currentPhase,
+  currentIndex,
+  totalPhases,
+  remainingTime,
+  isRunning,
+  isPreparing,
+  prepareTime,
+  start,
+  nextPhase
+} = useWorkoutTimer(sessionPhases);
+  const navigate = useNavigate();
 
   const formatTime = (seconds: number) => {
     const m = Math.floor(seconds / 60).toString().padStart(2, '0');
@@ -50,6 +59,8 @@ export default function TimerLayout() {
         />
       )}
 
+      <h1>Test 20 minutes ski erg</h1>
+
       <h2 key={currentPhase.index} className="timer-title">{currentPhase.label}</h2>
 
       <div className="progress-bar-container">
@@ -81,6 +92,17 @@ export default function TimerLayout() {
       {!isRunning && (
         <button className="timer-button" onClick={start}>Démarrer</button>
       )}
+
+      {!isRunning && (
+        <button
+          className="timer-button"
+          style={{ marginTop: '2rem', backgroundColor: '#4caf50' }}
+          onClick={() => navigate('/builder')}
+          >
+          Créer ma propre séance
+        </button>
+      )}
+
     </div>
   );
 }
